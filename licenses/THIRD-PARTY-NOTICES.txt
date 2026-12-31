@@ -1,0 +1,10 @@
+FastVideo OMT LANshare for macOS uses:
+
+Open Media Transport (libomt, libvmx) - MIT License, see OMT-LICENSE.txt. https://github.com/openmediatransport
+Opus audio codec (libopus) - BSD License, see Opus-LICENSE.txt. https://opus-codec.org
+Pion WebRTC and other Go modules - MIT / BSD Licenses, see Go-modules-LICENSES.txt.
+
+NDI(R) is a registered trademark of Vizrt NDI AB (https://ndi.video/). The NDI runtime is not included; it is
+loaded from an installed NDI Tools (https://ndi.video/tools/).
+
+Video is encoded by VideoToolbox, a part of macOS.
