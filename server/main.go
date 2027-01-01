@@ -519,6 +519,14 @@ func (s *server) overview() map[string]any {
 	open, firewallText := firewallState(current.Port) // asks the system, outside the lock
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return map[string]any{"version": version, "size": s.settings.Size, "codec": s.settings.Codec, "bandwidth": s.settings.Bandwidth,
+		"fps": s.settings.FPS, "rates": s.settings.Rates, "bandwidthMbit": s.settings.bandwidthMbit(), "defaultRates": defaultRates, "minRate": minRate, "maxRate": maxRate,
+		"mbit": float64(s.settings.bitrate()) / 1e6, "port": s.settings.Port,
+		"name": s.settings.Name, "firewall": open, "firewallText": firewallText, "nameProblem": nameProblem(), "addresses": addresses(s.settings), "active": s.active(), "system": s.system.stats(), "access": s.settings.Access}
+}
+
+// active lists the sources being watched; the caller holds s.mu.
+func (s *server) active() []map[string]any {
 	active := []map[string]any{}
 	for _, c := range s.channels {
 		c.mu.Lock()
@@ -531,10 +539,7 @@ func (s *server) overview() map[string]any {
 		a, b := active[i]["name"].(string), active[j]["name"].(string)
 		return a < b || a == b && !active[i]["proxy"].(bool)
 	})
-	return map[string]any{"version": version, "size": s.settings.Size, "codec": s.settings.Codec, "bandwidth": s.settings.Bandwidth,
-		"fps": s.settings.FPS, "rates": s.settings.Rates, "bandwidthMbit": s.settings.bandwidthMbit(), "defaultRates": defaultRates, "minRate": minRate, "maxRate": maxRate,
-		"mbit": float64(s.settings.bitrate()) / 1e6, "port": s.settings.Port,
-		"name": s.settings.Name, "firewall": open, "firewallText": firewallText, "nameProblem": nameProblem(), "addresses": addresses(s.settings), "active": active, "system": s.system.stats(), "access": s.settings.Access}
+	return active
 }
 
 func (s *server) routes() http.Handler {
@@ -663,7 +668,7 @@ func loadSettings(file string) settings {
 	return s
 }
 
-func run(port int, open bool) error {
+func run(port int, open, child bool) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -699,10 +704,15 @@ func run(port int, open bool) error {
 	log.Printf("FastVideo OMT LANshare %s, %s %s, %.1f Mbit/s, frame rate %s", version, s.settings.Size, codecName(s.settings.Codec),
 		float64(s.settings.bitrate())/1e6, s.settings.FPS)
 	s.announce(s.settings)
-	if !open {
+	switch {
+	case child:
+		go s.report(os.Stdout)
+		waitForStop(os.Stdin)
+	case open:
+		showProgram(s.settings.Port, data)
+	default:
 		select {} // until the process is ended
 	}
-	showProgram(s.settings.Port, data)
 	log.Print("Stopped.")
 	return nil
 }
@@ -710,13 +720,15 @@ func run(port int, open bool) error {
 func main() {
 	port := flag.Int("port", 0, "HTTP (TCP) and media (UDP) port instead of the saved one")
 	noWindow := flag.Bool("no-browser", false, "run without the program window")
+	child := flag.Bool("child", false, "run as part of another program: no window, state on stdout, ends with stdin")
 	flag.Parse()
-	if !*noWindow && alreadyOpen() {
+	window := !*noWindow && !*child
+	if window && alreadyOpen() {
 		return
 	}
-	if err := run(*port, !*noWindow); err != nil {
+	if err := run(*port, window, *child); err != nil {
 		log.Print(err)
-		if !*noWindow {
+		if window {
 			messageBox(err.Error())
 		}
 		os.Exit(1)

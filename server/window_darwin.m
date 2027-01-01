@@ -2,7 +2,9 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #include "_cgo_export.h"
+#include "update_window.h"
 
+static NSString *newVersion, *newPage, *updateSettings; // a newer version, nil without one
 static NSString *pageURL, *programTitle, *programVersion, *testScript;
 static BOOL invisible;
 static int pageHeight;
@@ -62,6 +64,8 @@ static BOOL isOwnPage(NSURL *url) { // any port: the settings can change it
 }
 
 - (void)load { [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:pageURL]]]; }
+- (void)showUpdate:(id)sender { updateShow(programTitle, programVersion, newVersion, newPage, updateSettings, NO, !invisible); }
+- (BOOL)validateMenuItem:(NSMenuItem *)item { return item.action != @selector(showUpdate:) || newVersion; }
 - (void)showWindow:(id)sender {
 	[window makeKeyAndOrderFront:nil];
 	[NSApp activateIgnoringOtherApps:YES];
@@ -120,6 +124,7 @@ static NSMenu *mainMenu(id target) {
 	NSMenu *bar = [[NSMenu alloc] init];
 	NSMenu *app = submenu(bar, programTitle);
 	[app addItemWithTitle:[@"About " stringByAppendingString:programTitle] action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+	[app addItemWithTitle:@"Update…" action:@selector(showUpdate:) keyEquivalent:@""].target = target; // grey without a newer version
 	[app addItem:[NSMenuItem separatorItem]];
 	[app addItemWithTitle:[@"Hide " stringByAppendingString:programTitle] action:@selector(hide:) keyEquivalent:@"h"];
 	[app addItem:[NSMenuItem separatorItem]];
@@ -173,6 +178,20 @@ void lanAlert(const char *title, const char *text) {
 		a.messageText = @(title);
 		a.informativeText = @(text);
 		[a runModal];
+	}
+}
+
+// A newer version is known (empty: none). At the start its window comes by itself, later it waits in the menu.
+void lanUpdate(const char *version, const char *page, const char *settings, int atStart) {
+	@autoreleasepool {
+		NSString *v = @(version), *p = @(page), *s = @(settings);
+		dispatch_async(dispatch_get_main_queue(), ^{
+			newVersion = v.length ? v : nil;
+			newPage = p;
+			updateSettings = s;
+			if (newVersion && atStart) updateShow(programTitle, programVersion, newVersion, newPage, updateSettings, YES, !invisible);
+			if (testScript && updateWindow) goTestResult((char *)updateWindow.panel.title.UTF8String);
+		});
 	}
 }
 

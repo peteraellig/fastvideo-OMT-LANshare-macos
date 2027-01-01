@@ -85,6 +85,14 @@ int main(int argc,char** argv){try{
         int n=0;char** list=omt_discovery_getaddresses(&n);for(int j=0;j<n;++j)std::cout<<list[j]<<"\n";return 0;
     }
     if(first=="--list-ndi"){ndi::Runtime runtime;for(const auto& name:ndi::findNdiSources(runtime,2))std::cout<<name<<"\n";return 0;}
+    if(first=="--check-gpu"){ // really encodes three pictures, for the program that runs LANshare as a part of it
+        std::atomic<int> done{0};std::vector<uint8_t> grey(1280*720*2,128);
+        auto gpu=std::make_unique<GpuVideo>(1280,720,1280,720,50,1,4000000,int(OMTColorSpace_BT709),false,[&](const uint8_t*,size_t n,int64_t,bool){if(n)++done;});
+        for(int i=0;i<3;++i){gpu->encode(grey.data(),1280*2,i*1800,i==0,-1);std::this_thread::sleep_for(std::chrono::milliseconds(20));}
+        for(int i=0;i<100&&!done;++i)std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        if(!done)throw std::runtime_error("the video encoder gives no picture");
+        std::cout<<gpu->adapterName<<"\n";return 0;
+    }
     if(first=="--test-sender")return testSender(argc>2?std::stoi(argv[2]):60,argc>3?std::stoi(argv[3]):1920,argc>4?std::stoi(argv[4]):1080,argc>5?std::stoi(argv[5]):50,argc>6&&std::string(argv[6])=="interlaced");
     if(argc<6)throw std::runtime_error("Usage: fvb-media SOURCE h264|hevc MAXWIDTH MAXHEIGHT BITRATE [MAXFPS [proxy]]");
     const std::string codec=argv[2];

@@ -50,9 +50,9 @@ func firewallState(port int) (bool, string) {
 	case c.blockAll:
 		return false, "Firewall blocks all incoming connections"
 	case c.block:
-		return false, "Firewall blocks FastVideo OMT LANshare"
+		return false, "Firewall blocks this program"
 	}
-	return true, "Firewall allows FastVideo OMT LANshare"
+	return true, "Firewall allows this program"
 }
 
 // openFirewall shows the settings page; whoever sits at the Mac decides.

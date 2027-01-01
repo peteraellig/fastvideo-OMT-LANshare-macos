@@ -9,6 +9,7 @@ package main
 void lanRun(const char *url, const char *title, const char *version, const char *script, int invisible, int height);
 void lanAlert(const char *title, const char *text);
 void lanActivate(int pid);
+void lanUpdate(const char *version, const char *page, const char *settings, int atStart);
 */
 import "C"
 
@@ -70,7 +71,18 @@ func goTestResult(text *C.char) { fmt.Fprintln(os.Stderr, "TEST "+C.GoString(tex
 
 // showProgram returns when the user closes the program (quitting from the menu ends it directly).
 // For tests: FVB_TEST_BACK=1 keeps the window invisible, FVB_TEST_JS is a script run in the page.
-func showProgram(port int, _ string) {
+func showProgram(port int, data string) {
+	settings := C.CString(filepath.Join(data, "update.json")) // kept: the window uses it later
+	startUpdates(func(newer, page string, atStart bool) {
+		v, p := C.CString(newer), C.CString(page)
+		defer C.free(unsafe.Pointer(v))
+		defer C.free(unsafe.Pointer(p))
+		start := C.int(0)
+		if atStart {
+			start = 1
+		}
+		C.lanUpdate(v, p, settings, start)
+	})
 	url, title, number := C.CString(fmt.Sprintf("http://localhost:%d/setup", port)), C.CString(windowTitle), C.CString(version)
 	defer C.free(unsafe.Pointer(url))
 	defer C.free(unsafe.Pointer(title))
